@@ -6,6 +6,8 @@
   import { CashView } from '@/features/reports'
   import { ActiveView, NewView, prefillDraft, type Session } from '@/features/sessions'
   import { GamesEditor, PlansEditor } from '@/features/settings'
+  import { isNative } from '@/shared/platform/native'
+  import { notifications, requestNotificationPermission } from '@/shared/platform/notifications.svelte'
   import { unlockAudio } from '@/shared/platform/sound'
   import Icon from '@/shared/ui/Icon.svelte'
   import Toaster from '@/shared/ui/Toaster.svelte'
@@ -42,6 +44,18 @@
   $effect(() => {
     if (!user) return
     if (isAdmin() ? !ADMIN_ROUTES.includes(router.route) : router.route === 'admin/clients') goTab('admin')
+  })
+
+  // App Android: el permiso de notificaciones se pide apenas entra un cliente, antes del primer niño
+  $effect(() => {
+    if (
+      isNative &&
+      user &&
+      user.role === 'client' &&
+      user.status === 'active' &&
+      notifications.permission === 'default'
+    )
+      void requestNotificationPermission()
   })
 
   function repeat(s: Session) {

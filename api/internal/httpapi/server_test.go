@@ -344,3 +344,45 @@ func TestDeleteClient(t *testing.T) {
 	code, body = admin.call("DELETE", "/api/admin/users/"+ftoa(adminID), nil)
 	expect(t, "eliminar al admin", code, 404, body)
 }
+
+func TestClearClientData(t *testing.T) {
+	e := setup(t)
+	admin := adminReady(e)
+	id, temp := createClient(e, admin, "caja@juegos.cl")
+	phone := e.device(android)
+	phone.login("caja@juegos.cl", temp)
+	phone.call("POST", "/api/auth/password", map[string]string{"currentPassword": temp, "newPassword": "clave-caja-1"})
+	doc := map[string]any{
+		"sessions": []any{map[string]any{"id": "a", "price": 2000}},
+		"archive":  map[string]any{"2026-12-01": map[string]any{"total": 5000}},
+		"settings": map[string]any{"games": []any{"Castillo"}},
+	}
+	code, body := phone.call("PUT", "/api/data", map[string]any{"data": doc})
+	expect(t, "cliente guarda su caja", code, 200, body)
+
+	// El admin ve la caja del cliente; un cliente no puede ver la de otro
+	code, body = admin.call("GET", "/api/admin/users/"+ftoa(id)+"/data", nil)
+	expect(t, "admin lee la caja", code, 200, body)
+	if len(body["data"].(map[string]any)["sessions"].([]any)) != 1 {
+		t.Fatalf("debería ver el turno: %v", body)
+	}
+	code, body = phone.call("GET", "/api/admin/users/"+ftoa(id)+"/data", nil)
+	expect(t, "cliente intenta usar el panel", code, 403, body)
+
+	// Borrar la caja: turnos y totales vacíos, ajustes intactos, versión nueva y sesión cerrada
+	code, body = admin.call("DELETE", "/api/admin/users/"+ftoa(id)+"/data", nil)
+	expect(t, "borrar caja", code, 204, body)
+	code, body = phone.call("PUT", "/api/data", map[string]any{"data": doc})
+	expect(t, "el celular ya no puede subir la caja antigua", code, 401, body)
+	code, body = admin.call("GET", "/api/admin/users/"+ftoa(id)+"/data", nil)
+	expect(t, "caja tras borrar", code, 200, body)
+	data := body["data"].(map[string]any)
+	if len(data["sessions"].([]any)) != 0 || len(data["archive"].(map[string]any)) != 0 {
+		t.Fatalf("la caja debería quedar vacía: %v", data)
+	}
+	if len(data["settings"].(map[string]any)["games"].([]any)) != 1 || body["version"].(float64) != 2 {
+		t.Fatalf("deberían quedar los ajustes y subir la versión: %v", body)
+	}
+	code, body = phone.login("caja@juegos.cl", "clave-caja-1")
+	expect(t, "el cliente vuelve a entrar", code, 200, body)
+}

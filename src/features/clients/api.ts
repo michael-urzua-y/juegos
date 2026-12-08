@@ -32,3 +32,13 @@ export const releaseDevice = (id: number) => api<ClientResult>('POST', path(id, 
 
 /** Elimina al cliente con sus datos y pagos. No se puede deshacer. */
 export const deleteClient = (id: number) => api<void>('DELETE', `/admin/users/${id}`)
+
+/** Turnos y caja del cliente, tal como los sincronizó su celular. */
+export const getClientData = (id: number) =>
+  api<{ data: { sessions?: unknown; archive?: unknown } | null; version: number; updatedAt: number }>(
+    'GET',
+    `/admin/users/${id}/data`,
+  )
+
+/** Borra los turnos y la caja del cliente (conserva el usuario y sus ajustes) y cierra su sesión. */
+export const clearClientData = (id: number) => api<void>('DELETE', `/admin/users/${id}/data`)

@@ -4,6 +4,7 @@
   import { clock } from '@/shared/lib/clock.svelte'
   import { formatMoney } from '@/shared/lib/format'
   import { startOfDay } from '@/shared/lib/time'
+  import { isNative } from '@/shared/platform/native'
   import { requestNotificationPermission } from '@/shared/platform/notifications.svelte'
   import Icon from '@/shared/ui/Icon.svelte'
   import { toast } from '@/shared/ui/toast.svelte'
@@ -35,7 +36,8 @@
       input?.focus()
       return
     }
-    void requestNotificationPermission()
+    // En Android lo pide la app al entrar (y lo espera antes de agendar la alarma)
+    if (!isNative) void requestNotificationPermission()
     toast(`${displayName({ name: draft.name.trim(), note: draft.note.trim() })} empezó · ${plan.minutes} min`)
     draft.name = ''
     draft.note = ''

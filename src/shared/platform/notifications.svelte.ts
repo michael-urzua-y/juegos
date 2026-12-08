@@ -35,14 +35,16 @@ if (typeof document !== 'undefined' && notifications.supported) {
   })
 }
 
+/** Una sola solicitud a la vez: dos diálogos de permiso seguidos se pisan y uno se pierde. */
+let nativeRequest: Promise<void> | null = null
+
 export async function requestNotificationPermission(): Promise<void> {
   if (isNative) {
-    try {
-      notifications.permission = fromNative((await LocalNotifications.requestPermissions()).display)
-    } catch {
-      // El usuario cerró el diálogo
-    }
-    return
+    nativeRequest ??= LocalNotifications.requestPermissions()
+      .then((r) => void (notifications.permission = fromNative(r.display)))
+      .catch(() => {}) // El usuario cerró el diálogo
+      .finally(() => (nativeRequest = null))
+    return nativeRequest
   }
   if (!webSupported || Notification.permission !== 'default') return
   notifications.permission = await Notification.requestPermission()

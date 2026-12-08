@@ -9,6 +9,7 @@
   import SegmentedControl from '@/shared/ui/SegmentedControl.svelte'
   import { toast } from '@/shared/ui/toast.svelte'
   import * as clientsApi from './api'
+  import ClientCash from './components/ClientCash.svelte'
   import CredentialsCard from './components/CredentialsCard.svelte'
   import DeleteClientForm from './components/DeleteClientForm.svelte'
   import NewClientForm from './components/NewClientForm.svelte'
@@ -30,6 +31,7 @@
   let credentials = $state<{ username: string; displayName: string; password: string; title: string } | null>(null)
   let managing = $state<UserView | null>(null)
   let deleting = $state<UserView | null>(null)
+  let viewingCash = $state<UserView | null>(null)
 
   const onlyClients = $derived(clients.filter((c) => c.role === 'client'))
   const badge = (c: UserView) => subscriptionBadge(c, today)
@@ -310,14 +312,24 @@
             {/if}
           </div>
 
-          <button
-            type="button"
-            class="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 font-black text-white shadow-md shadow-orange-500/25 active:scale-[0.98] disabled:opacity-50"
-            disabled={busyId === c.id}
-            onclick={() => (paying = c)}
-          >
-            <Icon name="coins" class="size-5" />Registrar pago
-          </button>
+          <div class="grid grid-cols-[auto_1fr] gap-2">
+            <button
+              type="button"
+              class="chip h-12 gap-2 px-4"
+              aria-label="Ver caja de {c.displayName}"
+              onclick={() => (viewingCash = c)}
+            >
+              <Icon name="calendar" class="size-5" />Caja
+            </button>
+            <button
+              type="button"
+              class="flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 font-black text-white shadow-md shadow-orange-500/25 active:scale-[0.98] disabled:opacity-50"
+              disabled={busyId === c.id}
+              onclick={() => (paying = c)}
+            >
+              <Icon name="coins" class="size-5" />Registrar pago
+            </button>
+          </div>
         </li>
       {/each}
     </ul>
@@ -328,6 +340,13 @@
   {#if managing}
     {@const c = managing}
     <div class="grid gap-2">
+      <button
+        type="button"
+        class="chip h-14 justify-start gap-3 px-4"
+        onclick={() => fromMenu((x) => (viewingCash = x))}
+      >
+        <Icon name="calendar" />Ver caja y borrar registros
+      </button>
       <button type="button" class="chip h-14 justify-start gap-3 px-4" onclick={() => fromMenu(toggleSuspend)}>
         <Icon name={c.suspended ? 'check' : 'ban'} />{c.suspended ? 'Habilitar cuenta' : 'Suspender cuenta'}
       </button>
@@ -348,6 +367,17 @@
       </button>
     </div>
   {/if}
+</Dialog>
+
+<Dialog
+  open={!!viewingCash}
+  title={viewingCash ? `Caja · ${viewingCash.displayName}` : ''}
+  onClose={() => {
+    viewingCash = null
+    void load() // borrar la caja cierra la sesión del cliente: se actualiza su dispositivo
+  }}
+>
+  {#if viewingCash}<ClientCash client={viewingCash} {today} />{/if}
 </Dialog>
 
 <Dialog open={!!deleting} title="Eliminar cliente" onClose={() => (deleting = null)}>

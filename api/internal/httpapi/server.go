@@ -65,6 +65,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("POST /api/admin/users/{id}/payment", s.admin(s.registerPayment))
 	mux.Handle("POST /api/admin/users/{id}/release", s.admin(s.releaseDevice))
 	mux.Handle("DELETE /api/admin/users/{id}", s.admin(s.deleteUser))
+	mux.Handle("GET /api/admin/users/{id}/data", s.admin(s.clientData))
+	mux.Handle("DELETE /api/admin/users/{id}/data", s.admin(s.clearClientData))
 
 	return s.recoverer(securityHeaders(csrf(mux)))
 }

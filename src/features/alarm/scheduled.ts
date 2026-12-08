@@ -12,6 +12,7 @@
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import type { Session } from '@/features/sessions'
 import { AlarmVoice } from '@/shared/platform/alarmVoice'
+import { requestNotificationPermission } from '@/shared/platform/notifications.svelte'
 import { planAlarms, type PlannedAlarm } from './plan'
 
 const CHANNEL = { end: 'alarma-termino', warn: 'aviso-previo' } as const
@@ -73,8 +74,24 @@ export function syncScheduledAlarms(pending: readonly Session[], opts: ScheduleO
   return queue
 }
 
+/**
+ * Sin permiso el plugin pide el suyo por su cuenta y, si choca con otra solicitud, la alarma se
+ * pierde (pasaba con el primer niño de una cuenta nueva). Aquí se pide una sola vez y se espera.
+ */
+async function hasPermission(): Promise<boolean> {
+  const granted = async () => (await LocalNotifications.checkPermissions()).display === 'granted'
+  try {
+    if (await granted()) return true
+    await requestNotificationPermission()
+    return await granted()
+  } catch {
+    return false
+  }
+}
+
 async function sync(pending: readonly Session[], opts: ScheduleOptions): Promise<void> {
   await setup()
+  if (pending.length && !(await hasPermission())) return
   const now = Date.now()
   const wanted = new Map(planAlarms(pending, now, opts.warnMinutes).map((a) => [a.id, a]))
   // La voz es parte de la firma: activarla o desactivarla reagenda las alarmas
