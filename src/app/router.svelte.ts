@@ -24,6 +24,7 @@ export const ROUTES: Record<RouteId, Route> = {
   'admin/games': { path: '/admin/juegos', title: 'Juegos', tab: 'admin', parent: 'admin' },
   'admin/plans': { path: '/admin/tiempos', title: 'Tiempos y precios', tab: 'admin', parent: 'admin' },
   'admin/alarm': { path: '/admin/alarma', title: 'Alarma y sonido', tab: 'admin', parent: 'admin' },
+  'admin/diagnostic': { path: '/admin/diagnostico', title: 'Diagnóstico de alarma', tab: 'admin', parent: 'admin' },
   'admin/account': { path: '/admin/cuenta', title: 'Mi cuenta', tab: 'admin', parent: 'admin' },
   'admin/clients': { path: '/admin/clientes', title: 'Clientes', tab: 'admin', parent: 'admin', wide: true },
 }
@@ -37,7 +38,7 @@ export const TABS: readonly { id: Tab; label: string; icon: IconName }[] = [
 const HOME: RouteId = 'new'
 
 /** El administrador solo gestiona clientes y su cuenta; no usa las funciones de turnos. */
-export const ADMIN_ROUTES: readonly RouteId[] = ['admin', 'admin/account', 'admin/clients']
+export const ADMIN_ROUTES: readonly RouteId[] = ['admin', 'admin/account', 'admin/clients', 'admin/diagnostic']
 const ids = Object.keys(ROUTES) as RouteId[]
 
 function fromLocation(): RouteId {

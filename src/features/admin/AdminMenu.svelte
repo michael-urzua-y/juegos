@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { isNative } from '@/shared/platform/native'
   import { auth, isAdmin, subscriptionBadge } from '@/features/auth'
   import { statsOfDay } from '@/features/reports'
   import { activePlans, resetSettings, settings } from '@/features/settings'
@@ -59,6 +60,18 @@
         label={me.user.displayName}
         detail={accountDetail}
         onclick={() => onOpen('account')}
+      />
+    </div>
+  {/if}
+
+  {#if isNative}
+    <div class="card overflow-hidden p-0!">
+      <MenuItem
+        icon="shield"
+        color="bg-emerald-600"
+        label="Diagnóstico de alarma"
+        detail="Revisa que la alarma suene con el celular bloqueado"
+        onclick={() => onOpen('diagnostic')}
       />
     </div>
   {/if}

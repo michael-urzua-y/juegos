@@ -1,60 +1,25 @@
-// Alarmas programadas en el sistema (solo app Android).
-// Cada turno en juego deja su aviso agendado en Android a la hora de término: suena y vibra aunque
-// el celular esté bloqueado o la app cerrada. Si nadie confirma, se repite cada minuto unos minutos.
-// Con la app abierta, la alarma en pantalla (loop.ts) sigue funcionando igual que en la web.
+// Alarmas programadas en el sistema (solo app Android), con el motor nativo AlarmEngine:
+// cada aviso es una alarma de tipo "reloj" (setAlarmClock), igual que las de la app Reloj. Suena,
+// vibra y dice el nombre aunque el celular esté bloqueado, en reposo profundo o con la app cerrada,
+// y se repite cada minuto si nadie confirma. Con la app abierta, la alarma en pantalla (loop.ts)
+// sigue funcionando igual que en la web.
 //
-// Solo se cambia lo que cambió: cancelar en Android también quita la notificación que ya se está
-// mostrando, así que nunca se tocan las alarmas cuya hora ya pasó.
-//
-// Con "Decir el nombre en voz alta" activado, cada alarma de término agenda también su voz
-// (plugin nativo AlarmVoice): suena aunque la app esté cerrada y el celular bloqueado.
+// Solo se cambia lo que cambió, y nunca se tocan las alarmas cuya hora ya llegó.
 
-import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
+import { LocalNotifications } from '@capacitor/local-notifications'
 import type { Session } from '@/features/sessions'
-import { AlarmVoice } from '@/shared/platform/alarmVoice'
+import { AlarmEngine, logAlarm, type EngineAlarm } from '@/shared/platform/nativeAlarms'
 import { requestNotificationPermission } from '@/shared/platform/notifications.svelte'
 import { planAlarms, type PlannedAlarm } from './plan'
 
-const CHANNEL = { end: 'alarma-termino', warn: 'aviso-previo' } as const
+/** Fuera del rango de ids de los turnos (planAlarms usa ids menores a 1.600.000.000). */
+const TEST_ID = 1_999_999_000
 
-let ready: Promise<void> | undefined
-
-function setup(): Promise<void> {
-  ready ??= Promise.all([
-    LocalNotifications.createChannel({
-      id: CHANNEL.end,
-      name: 'Alarma de término',
-      description: 'Avisa cuando se acaba el tiempo de un niño',
-      importance: 5,
-      visibility: 1,
-      vibration: true,
-      lights: true,
-      lightColor: '#f97316',
-    }),
-    LocalNotifications.createChannel({
-      id: CHANNEL.warn,
-      name: 'Aviso previo',
-      description: 'Avisa cuando queda poco tiempo',
-      importance: 4,
-      visibility: 1,
-      vibration: true,
-    }),
-  ])
-    .then(() => {})
-    .catch(() => {})
-  return ready
+/** Hora en 24 h (HH:MM:SS): el diagnóstico la lee del registro para saber si cada alarma llegó. */
+const clock = (ms: number) => {
+  const d = new Date(ms)
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':')
 }
-
-const toSchema = (a: PlannedAlarm, signature: string): LocalNotificationSchema => ({
-  id: a.id,
-  title: a.title,
-  body: a.body,
-  largeBody: a.largeBody,
-  channelId: CHANNEL[a.kind],
-  schedule: { at: new Date(a.at), allowWhileIdle: true },
-  autoCancel: true,
-  extra: { signature, at: a.at },
-})
 
 /** Las sincronizaciones van en fila: dos al mismo tiempo podrían cancelar lo que la otra agendó. */
 let queue: Promise<void> = Promise.resolve()
@@ -67,17 +32,14 @@ export interface ScheduleOptions {
 
 /**
  * Deja agendados los avisos de los turnos en juego o sonando sin confirmar.
- * Se llama cada vez que cambia un turno (inicio, pausa, +5 min, terminar) o el aviso previo.
+ * Se llama cada vez que cambia un turno (inicio, pausa, +min, terminar), el aviso previo o la voz.
  */
 export function syncScheduledAlarms(pending: readonly Session[], opts: ScheduleOptions): Promise<void> {
   queue = queue.then(() => sync(pending, opts)).catch(() => {})
   return queue
 }
 
-/**
- * Sin permiso el plugin pide el suyo por su cuenta y, si choca con otra solicitud, la alarma se
- * pierde (pasaba con el primer niño de una cuenta nueva). Aquí se pide una sola vez y se espera.
- */
+/** El permiso se pide una sola vez y se espera: dos solicitudes a la vez se pisan y se pierde. */
 async function hasPermission(): Promise<boolean> {
   const granted = async () => (await LocalNotifications.checkPermissions()).display === 'granted'
   try {
@@ -89,40 +51,95 @@ async function hasPermission(): Promise<boolean> {
   }
 }
 
+/** Las versiones anteriores agendaban con el plugin de notificaciones: se cancelan una vez. */
+let legacyCleared = false
+async function clearLegacy(): Promise<void> {
+  if (legacyCleared) return
+  legacyCleared = true
+  const { notifications } = await LocalNotifications.getPending()
+  if (notifications.length) await LocalNotifications.cancel({ notifications: notifications.map((n) => ({ id: n.id })) })
+}
+
+function toEngine(a: PlannedAlarm, voice: boolean): EngineAlarm {
+  const speech = voice && a.kind === 'end' ? a.largeBody : ''
+  return {
+    id: a.id,
+    at: a.at,
+    kind: a.kind,
+    title: a.title,
+    body: a.body,
+    text: a.largeBody,
+    speech,
+    label: a.body,
+    sig: `${a.signature}|voz:${speech !== ''}`,
+  }
+}
+
 async function sync(pending: readonly Session[], opts: ScheduleOptions): Promise<void> {
-  await setup()
-  if (pending.length && !(await hasPermission())) return
+  await clearLegacy().catch(() => {})
+  if (pending.length && !(await hasPermission())) {
+    logAlarm('sin-permiso', 'No se pudo agendar: falta el permiso de notificaciones')
+    return
+  }
   const now = Date.now()
-  const wanted = new Map(planAlarms(pending, now, opts.warnMinutes).map((a) => [a.id, a]))
-  // La voz es parte de la firma: activarla o desactivarla reagenda las alarmas
-  const signatureOf = (a: PlannedAlarm) => `${a.signature}|voz:${opts.voice && a.kind === 'end'}`
+  const wanted = new Map(planAlarms(pending, now, opts.warnMinutes).map((a) => [a.id, toEngine(a, opts.voice)]))
 
   try {
-    const { notifications: scheduled } = await LocalNotifications.getPending()
+    const { alarms: scheduled } = await AlarmEngine.pending()
     const keep = new Set<number>()
-    const cancel: { id: number }[] = []
-    for (const n of scheduled) {
-      const at = Number(n.extra?.at ?? 0)
-      // Ya sonó o está por sonar: no se toca (cancelarla la quitaría de la pantalla)
-      if (at && at <= now) continue
-      const want = wanted.get(n.id)
-      if (want && signatureOf(want) === n.extra?.signature) keep.add(n.id)
-      else cancel.push({ id: n.id })
+    const cancel: number[] = []
+    for (const s of scheduled) {
+      if (s.id >= TEST_ID) continue // la alarma de prueba del diagnóstico no se toca
+      if (s.at <= now + 5_000) continue // está sonando o por sonar (p. ej. atrasada tras reiniciar): no se toca
+      const want = wanted.get(s.id)
+      if (want && want.sig === s.sig) keep.add(s.id)
+      else cancel.push(s.id)
     }
-    if (cancel.length) {
-      await LocalNotifications.cancel({ notifications: cancel })
-      await AlarmVoice.cancel({ ids: cancel.map((c) => c.id) }).catch(() => {})
-    }
+    if (cancel.length) await AlarmEngine.cancel({ ids: cancel })
     const toAdd = [...wanted.values()].filter((a) => !keep.has(a.id))
-    if (toAdd.length)
-      await LocalNotifications.schedule({ notifications: toAdd.map((a) => toSchema(a, signatureOf(a))) })
-    const voices = opts.voice ? toAdd.filter((a) => a.kind === 'end') : []
-    if (voices.length) {
-      await AlarmVoice.schedule({ alarms: voices.map((a) => ({ id: a.id, at: a.at, text: a.largeBody })) }).catch(
-        () => {},
-      )
+    if (toAdd.length) {
+      const { exact } = await AlarmEngine.schedule({ alarms: toAdd })
+      if (!exact) logAlarm('sin-exacta', 'Android no permite alarmas exactas: pueden sonar con atraso')
     }
-  } catch {
-    // Sin permiso de notificaciones: la alarma en pantalla sigue funcionando con la app abierta
+    for (const a of toAdd) {
+      if (a.kind === 'end' && !a.body.endsWith('sin confirmar')) logAlarm('agendada', `${a.body} · ${clock(a.at)}`)
+    }
+    // Una por niño (no por repetición): el diagnóstico la usa para no marcarla como "no llegó"
+    for (const s of scheduled) {
+      if (cancel.includes(s.id) && s.kind === 'end' && !s.label.endsWith('sin confirmar'))
+        logAlarm('cancelada', s.label)
+    }
+  } catch (e) {
+    logAlarm('error', `No se pudo agendar: ${(e as Error)?.message ?? e}`)
   }
+}
+
+// ---------- Alarma de prueba (pantalla de diagnóstico) ----------
+
+/**
+ * Agenda una alarma real dentro de `seconds` segundos por el mismo camino que la de un niño
+ * (alarma tipo reloj + aviso + voz), para probarla con el celular bloqueado.
+ */
+export async function scheduleTestAlarm(seconds: number, voice: boolean): Promise<number> {
+  if (!(await hasPermission())) throw new Error('Falta el permiso de notificaciones')
+  const at = Date.now() + seconds * 1000
+  await AlarmEngine.cancel({ ids: [TEST_ID] }).catch(() => {})
+  const text = 'Si ves y escuchas esto con el celular bloqueado, la alarma funciona.'
+  await AlarmEngine.schedule({
+    alarms: [
+      {
+        id: TEST_ID,
+        at,
+        kind: 'end',
+        title: '🔔 Prueba de alarma',
+        body: 'Prueba de alarma',
+        text,
+        speech: voice ? `Prueba de alarma. ${text}` : '',
+        label: 'Prueba de alarma',
+        sig: 'prueba',
+      },
+    ],
+  })
+  logAlarm('agendada', `Prueba de alarma · ${clock(at)}`)
+  return at
 }

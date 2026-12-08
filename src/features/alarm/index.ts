@@ -1,4 +1,4 @@
 export { default as AlarmOverlay } from './AlarmOverlay.svelte'
 export { announceWarning, testAlarm } from './announcer'
 export { syncAlarmLoop } from './loop'
-export { syncScheduledAlarms } from './scheduled'
+export { scheduleTestAlarm, syncScheduledAlarms } from './scheduled'

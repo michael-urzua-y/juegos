@@ -1,1 +1,1 @@
-export type AdminPage = 'cash' | 'games' | 'plans' | 'alarm' | 'account' | 'clients'
+export type AdminPage = 'cash' | 'games' | 'plans' | 'alarm' | 'diagnostic' | 'account' | 'clients'

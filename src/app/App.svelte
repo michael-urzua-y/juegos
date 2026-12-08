@@ -3,6 +3,7 @@
   import { AlarmOverlay } from '@/features/alarm'
   import { auth, AuthLayout, BlockedView, ChangePasswordForm, isAdmin, LoginView } from '@/features/auth'
   import { ClientsView } from '@/features/clients'
+  import { DiagnosticsPage } from '@/features/diagnostics'
   import { CashView } from '@/features/reports'
   import { ActiveView, NewView, prefillDraft, type Session } from '@/features/sessions'
   import { GamesEditor, PlansEditor } from '@/features/settings'
@@ -120,7 +121,9 @@
           {:else if router.route === 'admin/plans'}
             <PlansEditor />
           {:else if router.route === 'admin/alarm'}
-            <AlarmPage />
+            <AlarmPage onDiagnose={() => go('admin/diagnostic')} />
+          {:else if router.route === 'admin/diagnostic' && isNative}
+            <DiagnosticsPage />
           {:else if router.route === 'admin/account'}
             <AccountView />
           {:else if router.route === 'admin/clients' && isAdmin()}

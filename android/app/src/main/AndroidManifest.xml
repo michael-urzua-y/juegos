@@ -23,8 +23,17 @@
             </intent-filter>
         </activity>
 
-        <!-- Voz de la alarma con el celular bloqueado (ver AlarmVoicePlugin) -->
-        <receiver android:name=".AlarmVoiceReceiver" android:exported="false" />
+        <!-- Motor de alarmas (ver AlarmEngine): aviso, constancia y voz con el celular bloqueado -->
+        <receiver android:name=".AlarmFireReceiver" android:exported="false" />
+        <receiver android:name=".AlarmBootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <service
             android:name=".AlarmVoiceService"
             android:exported="false"
@@ -51,6 +60,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Servicio breve que dice el aviso en voz alta -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- Diálogo estándar para quitar la app del ahorro de batería (la alarma es su función principal) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Voz del sistema (Android 11+ exige declarar el servicio que se consulta) -->
     <queries>
