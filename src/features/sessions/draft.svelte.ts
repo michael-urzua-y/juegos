@@ -1,7 +1,8 @@
 import type { Session } from './model'
 
 /** Formulario de nuevo turno. Es compartido para poder "Repetir" un turno desde otra vista. */
-export const draft = $state({ name: '', note: '', game: '', planMinutes: 10 })
+/** Juego y tiempo vacíos: el formulario elige el primero de cada lista. */
+export const draft = $state({ name: '', note: '', game: '', planMinutes: 0 })
 
 /** Niño del turno que se está repitiendo, mientras no se cambie su nombre o nota. */
 let repeated: Pick<Session, 'name' | 'note' | 'kidId'> | null = null

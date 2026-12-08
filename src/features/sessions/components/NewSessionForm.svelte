@@ -17,6 +17,13 @@
   const plan = $derived(plans.find((p) => p.minutes === draft.planMinutes) ?? plans[0])
   const canStart = $derived(draft.name.trim().length > 0 && !!plan)
 
+  // Siempre hay un juego y un tiempo elegidos: por defecto el primero de cada lista
+  // (también si el elegido se borró de los ajustes).
+  $effect(() => {
+    if (settings.games.length && !settings.games.includes(draft.game)) draft.game = settings.games[0]
+    if (plans.length && !plans.some((p) => p.minutes === draft.planMinutes)) draft.planMinutes = plans[0].minutes
+  })
+
   // Nombres de hoy para autocompletar (un niño suele repetir).
   const todayStart = $derived(startOfDay(clock.now))
   const recentNames = $derived([...new Set(sessions.filter((s) => s.startedAt >= todayStart).map((s) => s.name))])
@@ -70,7 +77,7 @@
           type="button"
           class={['chip h-10 px-4 text-sm', draft.game === g && 'chip-on']}
           aria-pressed={draft.game === g}
-          onclick={() => (draft.game = draft.game === g ? '' : g)}
+          onclick={() => (draft.game = g)}
         >
           {g}
         </button>

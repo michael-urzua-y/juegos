@@ -44,10 +44,16 @@ export function bootstrap(): void {
       $effect(() => {
         const pending = sessions.filter((s) => s.status === 'running' || s.status === 'alarm')
         // Sin el estado: que un turno pase de "jugando" a "tiempo" no reprograma nada
-        const key = pending.map((s) => `${s.id}:${s.endsAt}`).join('|') + `|${settings.warnMinutes}`
+        const key = pending.map((s) => `${s.id}:${s.endsAt}`).join('|') + `|${settings.warnMinutes}|${settings.voice}`
         if (key === lastKey) return
         lastKey = key
-        untrack(() => void syncScheduledAlarms($state.snapshot(pending), { warnMinutes: settings.warnMinutes }))
+        untrack(
+          () =>
+            void syncScheduledAlarms($state.snapshot(pending), {
+              warnMinutes: settings.warnMinutes,
+              voice: settings.voice,
+            }),
+        )
       })
     }
   })

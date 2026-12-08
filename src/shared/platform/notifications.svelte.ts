@@ -4,6 +4,7 @@
 // y aquí solo se gestiona el permiso.
 
 import { LocalNotifications } from '@capacitor/local-notifications'
+import { AlarmVoice } from './alarmVoice'
 import { isNative } from './native'
 
 const webSupported = !isNative && typeof window !== 'undefined' && 'Notification' in window
@@ -66,6 +67,7 @@ export async function closeNotifications(tag: string): Promise<void> {
   if (isNative) {
     // Las alarmas ya mostradas por el sistema se quitan al confirmar en la app
     await LocalNotifications.removeAllDeliveredNotifications().catch(() => {})
+    await AlarmVoice.stop().catch(() => {})
     return
   }
   if (!webSupported) return

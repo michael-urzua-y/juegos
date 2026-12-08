@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -20,6 +22,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Voz de la alarma con el celular bloqueado (ver AlarmVoicePlugin) -->
+        <receiver android:name=".AlarmVoiceReceiver" android:exported="false" />
+        <service
+            android:name=".AlarmVoiceService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -40,6 +49,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Vuelve a agendar las alarmas si el celular se reinicia -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Servicio breve que dice el aviso en voz alta -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 
     <!-- Voz del sistema (Android 11+ exige declarar el servicio que se consulta) -->
     <queries>

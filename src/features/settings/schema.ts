@@ -27,7 +27,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
     { minutes: 20, price: 3000 },
   ],
   games: ['Castillo', 'Tobogán', 'Cama elástica'],
-  extendMinutes: 5,
+  extendMinutes: 1,
   extendPrice: 1000,
   warnMinutes: 1,
   voice: true,
