@@ -39,6 +39,22 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request, _ store.User)
 	writeJSON(w, http.StatusOK, map[string]any{"users": users, "today": s.today(), "graceDays": s.cfg.GraceDays})
 }
 
+// validUserFields normaliza y valida el usuario y el nombre (al crear y al editar un cliente).
+func validUserFields(w http.ResponseWriter, req createUserRequest) (username, name string, ok bool) {
+	username = normalizeUsername(req.Username)
+	name = cleanName(req.DisplayName)
+	if !usernamePattern.MatchString(username) {
+		writeError(w, http.StatusBadRequest, "invalid_username",
+			"El usuario debe tener entre 3 y 40 caracteres: letras minúsculas, números, punto, guion o @.")
+		return "", "", false
+	}
+	if n := utf8.RuneCountInString(name); n < 1 || n > 60 {
+		writeError(w, http.StatusBadRequest, "invalid_name", "El nombre debe tener entre 1 y 60 caracteres.")
+		return "", "", false
+	}
+	return username, name, true
+}
+
 type createUserRequest struct {
 	Username    string `json:"username"`
 	DisplayName string `json:"displayName"`
@@ -50,15 +66,8 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request, _ store.User
 	if !decode(w, r, smallBody, &req) {
 		return
 	}
-	username := normalizeUsername(req.Username)
-	name := cleanName(req.DisplayName)
-	if !usernamePattern.MatchString(username) {
-		writeError(w, http.StatusBadRequest, "invalid_username",
-			"El usuario debe tener entre 3 y 40 caracteres: letras minúsculas, números, punto, guion o @.")
-		return
-	}
-	if n := utf8.RuneCountInString(name); n < 1 || n > 60 {
-		writeError(w, http.StatusBadRequest, "invalid_name", "El nombre debe tener entre 1 y 60 caracteres.")
+	username, name, ok := validUserFields(w, req)
+	if !ok {
 		return
 	}
 	temp, hash, ok := s.newTempPassword(w, r)
@@ -222,4 +231,32 @@ func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request, _ store.User
 	}
 	s.log.Info("cliente eliminado", "user", u.Username)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// updateUser corrige el nombre o el usuario de un cliente. Su clave, sus datos, sus pagos y su
+// sesión se mantienen; si cambia el usuario, la próxima vez entra con el nuevo.
+func (s *Server) updateUser(w http.ResponseWriter, r *http.Request, _ store.User) {
+	u, ok := s.client(w, r)
+	if !ok {
+		return
+	}
+	var req createUserRequest
+	if !decode(w, r, smallBody, &req) {
+		return
+	}
+	username, name, ok := validUserFields(w, req)
+	if !ok {
+		return
+	}
+	err := s.store.UpdateUser(r.Context(), u.ID, username, name)
+	if errors.Is(err, store.ErrUsernameTaken) {
+		writeError(w, http.StatusConflict, "username_taken", "Ese usuario ya existe.")
+		return
+	}
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	s.log.Info("cliente editado", "antes", u.Username, "ahora", username)
+	s.respondClient(w, r, u.ID, nil)
 }

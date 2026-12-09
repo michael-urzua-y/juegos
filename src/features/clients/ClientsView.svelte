@@ -12,6 +12,7 @@
   import ClientCash from './components/ClientCash.svelte'
   import CredentialsCard from './components/CredentialsCard.svelte'
   import DeleteClientForm from './components/DeleteClientForm.svelte'
+  import EditClientForm from './components/EditClientForm.svelte'
   import NewClientForm from './components/NewClientForm.svelte'
   import PaymentForm from './components/PaymentForm.svelte'
 
@@ -32,6 +33,7 @@
   let managing = $state<UserView | null>(null)
   let deleting = $state<UserView | null>(null)
   let viewingCash = $state<UserView | null>(null)
+  let editing = $state<UserView | null>(null)
 
   const onlyClients = $derived(clients.filter((c) => c.role === 'client'))
   const badge = (c: UserView) => subscriptionBadge(c, today)
@@ -135,6 +137,14 @@
   const shortDate = (d: string) => (d ? formatLongDate(dayKeyToDate(d)).replace(/^[^,]+, /, '') : '—')
   const lastSeen = (ms: number) =>
     ms ? `${formatLongDate(new Date(ms)).replace(/^[^,]+, /, '')}, ${formatClock(ms)}` : 'Nunca'
+
+  async function saveEdit(username: string, displayName: string) {
+    if (!editing) return
+    const res = await clientsApi.updateClient(editing.id, username, displayName)
+    replace(res.user)
+    editing = null
+    toast('Cliente actualizado')
+  }
 
   async function remove() {
     if (!deleting) return
@@ -340,6 +350,9 @@
   {#if managing}
     {@const c = managing}
     <div class="grid gap-2">
+      <button type="button" class="chip h-14 justify-start gap-3 px-4" onclick={() => fromMenu((x) => (editing = x))}>
+        <Icon name="user" />Editar nombre y usuario
+      </button>
       <button
         type="button"
         class="chip h-14 justify-start gap-3 px-4"
@@ -378,6 +391,10 @@
   }}
 >
   {#if viewingCash}<ClientCash client={viewingCash} {today} />{/if}
+</Dialog>
+
+<Dialog open={!!editing} title="Editar cliente" onClose={() => (editing = null)}>
+  {#if editing}<EditClientForm client={editing} onSubmit={saveEdit} />{/if}
 </Dialog>
 
 <Dialog open={!!deleting} title="Eliminar cliente" onClose={() => (deleting = null)}>

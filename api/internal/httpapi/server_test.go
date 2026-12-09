@@ -386,3 +386,34 @@ func TestClearClientData(t *testing.T) {
 	code, body = phone.login("caja@juegos.cl", "clave-caja-1")
 	expect(t, "el cliente vuelve a entrar", code, 200, body)
 }
+
+func TestUpdateClient(t *testing.T) {
+	e := setup(t)
+	admin := adminReady(e)
+	id, temp := createClient(e, admin, "daniel.adriazola")
+	createClient(e, admin, "otro.cliente")
+	phone := e.device(android)
+	phone.login("daniel.adriazola", temp)
+	phone.call("POST", "/api/auth/password", map[string]string{"currentPassword": temp, "newPassword": "clave-daniel-1"})
+
+	path := "/api/admin/users/" + ftoa(id)
+	code, body := admin.call("PUT", path, map[string]string{"username": "Daniel.Adriasola", "displayName": "Daniel Adriasola"})
+	expect(t, "editar cliente", code, 200, body)
+	user := body["user"].(map[string]any)
+	if user["username"] != "daniel.adriasola" || user["displayName"] != "Daniel Adriasola" {
+		t.Fatalf("no se guardó el cambio: %v", user)
+	}
+
+	// La sesión abierta sigue funcionando y la clave se mantiene con el usuario nuevo
+	code, body = phone.call("GET", "/api/me", nil)
+	expect(t, "sesión tras editar", code, 200, body)
+	code, body = e.device(iphone).login("daniel.adriazola", "clave-daniel-1")
+	expect(t, "usuario antiguo ya no existe", code, 401, body)
+
+	code, body = admin.call("PUT", path, map[string]string{"username": "otro.cliente", "displayName": "X"})
+	expect(t, "usuario ya ocupado", code, 409, body)
+	code, body = admin.call("PUT", path, map[string]string{"username": "a", "displayName": "X"})
+	expect(t, "usuario inválido", code, 400, body)
+	code, body = phone.call("PUT", path, map[string]string{"username": "hack", "displayName": "X"})
+	expect(t, "un cliente no puede editar", code, 403, body)
+}

@@ -97,6 +97,15 @@ func (s *Store) CreateUser(ctx context.Context, u User) (User, error) {
 	return s.UserByID(ctx, id)
 }
 
+// UpdateUser cambia el usuario (para ingresar) y el nombre visible. La clave, los datos y los pagos no cambian.
+func (s *Store) UpdateUser(ctx context.Context, id int64, username, displayName string) error {
+	err := s.exec(ctx, `UPDATE users SET username = ?, display_name = ? WHERE id = ?`, username, displayName, id)
+	if err != nil && strings.Contains(err.Error(), "UNIQUE") {
+		return ErrUsernameTaken
+	}
+	return err
+}
+
 func (s *Store) UserByID(ctx context.Context, id int64) (User, error) {
 	return scanUser(s.db.QueryRowContext(ctx, `SELECT `+userColumns("")+` FROM users WHERE id = ?`, id))
 }

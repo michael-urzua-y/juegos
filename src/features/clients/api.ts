@@ -42,3 +42,7 @@ export const getClientData = (id: number) =>
 
 /** Borra los turnos y la caja del cliente (conserva el usuario y sus ajustes) y cierra su sesión. */
 export const clearClientData = (id: number) => api<void>('DELETE', `/admin/users/${id}/data`)
+
+/** Corrige el nombre o el usuario del cliente (su clave, datos y pagos se mantienen). */
+export const updateClient = (id: number, username: string, displayName: string) =>
+  api<ClientResult>('PUT', `/admin/users/${id}`, { username, displayName })
