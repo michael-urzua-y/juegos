@@ -12,6 +12,7 @@ import {
   parseSessions,
   pauseSession,
   progress,
+  refundSession,
   remainingMs,
   resumeSession,
   sessionTone,
@@ -55,6 +56,23 @@ describe('createSession', () => {
     const plan = { minutes: 5, price: 0 }
     expect(createSession({ name: 'Emma', game: '', plan }, T0, WARN, 'n1')?.kidId).toBe('n1')
     expect(createSession({ name: 'Emma', game: '', plan, kidId: 'n1' }, T0, WARN, 'n2')?.kidId).toBe('n1')
+  })
+
+  it('grupo: el precio se multiplica por la cantidad de niños y la extensión también', () => {
+    const plan = { minutes: 10, price: 1000 }
+    const g = createSession({ name: 'Marce', game: '', plan, count: 4 }, T0, WARN, 'g')!
+    expect(g).toMatchObject({ count: 4, price: 4000 })
+    extendSession(g, T0, { minutes: 1, price: 1000 }, WARN)
+    expect(g.price).toBe(8000)
+    expect(displayName(g)).toBe('Marce ×4')
+    expect(spokenName(g)).toBe('Marce, grupo de 4')
+    expect(createSession({ name: 'Leo', game: '', plan, count: 99 }, T0, WARN, 'x')?.count).toBe(20)
+  })
+
+  it('devolver: termina el turno marcado como devuelto', () => {
+    const r = createSession({ name: 'Leo', game: '', plan: { minutes: 10, price: 1000 } }, T0, WARN, 'r')!
+    refundSession(r, T0 + MINUTE)
+    expect(r).toMatchObject({ status: 'done', refunded: true, price: 1000 })
   })
 
   it('rechaza minutos inválidos y limita precios', () => {

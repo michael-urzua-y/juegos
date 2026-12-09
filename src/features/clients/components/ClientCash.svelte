@@ -23,7 +23,7 @@
   let typed = $state('')
   let busy = $state(false)
 
-  const empty = { total: 0, sessions: 0, kids: 0, minutes: 0, byGame: [] }
+  const empty = { total: 0, sessions: 0, kids: 0, minutes: 0, byGame: [], refunds: 0, refunded: 0 }
   const day = $derived(ledger.get(selected) ?? empty)
   const month = $derived(totalOf(ledger, selected.slice(0, 7)))
   const all = $derived(totalOf(ledger))
@@ -100,6 +100,11 @@
       <p class="text-sm text-zinc-500">
         {plural(day.kids, 'niño', 'niños')} · {plural(day.sessions, 'turno', 'turnos')} · {day.minutes} min
       </p>
+      {#if day.refunds}
+        <p class="mt-1 text-sm font-semibold text-red-600">
+          Devoluciones: {plural(day.refunds, 'niño', 'niños')} · {formatMoney(day.refunded)} (no suman)
+        </p>
+      {/if}
       {#if day.byGame.length}
         <div class="mt-3 space-y-2">
           {#each day.byGame as g (g.game)}

@@ -1,7 +1,7 @@
 // Qué alarmas dejar agendadas en Android para los turnos en juego. Función pura (sin plugins):
 // scheduled.ts solo aplica la diferencia con lo que ya está agendado.
 
-import { displayName, type Session } from '@/features/sessions'
+import { displayName, spokenName, type Session } from '@/features/sessions'
 import { joinNames } from '@/shared/lib/format'
 import { endedMessage, warningMessage } from './messages'
 
@@ -73,7 +73,7 @@ export function planAlarms(pending: readonly Session[], now: number, warnMinutes
         at: endsAt + k * REPEAT_EVERY_MS,
         title: '⏰ Se acabó el tiempo',
         body: k === 0 ? body : `${body} · sin confirmar`,
-        largeBody: endedMessage(names),
+        largeBody: endedMessage(group.map(spokenName)),
       })
     }
     if (warnMinutes > 0) {

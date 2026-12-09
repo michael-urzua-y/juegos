@@ -49,6 +49,15 @@
     </div>
   </div>
 
+  {#if stats.refunds}
+    <p
+      class="flex items-center gap-2 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-300"
+    >
+      <Icon name="repeat" class="size-5 shrink-0" />
+      Devoluciones: {plural(stats.refunds, 'niño', 'niños')} · {formatMoney(stats.refunded)} (no suman en la caja)
+    </p>
+  {/if}
+
   {#if selected === today && playing.count}
     <p
       class="flex items-center gap-2 rounded-2xl bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
@@ -87,10 +96,19 @@
             <div class="min-w-0 flex-1">
               <p class="flex min-w-0 items-center gap-2">
                 <span class="truncate font-bold">{s.name}</span>
+                {#if (s.count || 1) > 1}<span
+                    class="shrink-0 rounded-full bg-orange-500 px-2 py-0.5 text-xs font-black text-white"
+                    >×{s.count}</span
+                  >{/if}
                 <NoteTag note={s.note} />
+                {#if s.refunded}<span
+                    class="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-700 dark:bg-red-950 dark:text-red-300"
+                    >Devuelto</span
+                  >{/if}
               </p>
               <p class="truncate text-sm text-zinc-500">
-                {s.game ? `${s.game} · ` : ''}{s.minutes} min{s.price ? ` · ${formatMoney(s.price)}` : ''}
+                {s.game ? `${s.game} · ` : ''}{s.minutes} min{#if s.price}&nbsp;·
+                  <span class={[s.refunded && 'line-through']}>{formatMoney(s.price)}</span>{/if}
               </p>
             </div>
             {#if selected === today}

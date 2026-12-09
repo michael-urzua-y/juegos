@@ -11,6 +11,8 @@ export const LIMITS = {
   minutesMin: 1,
   minutesMax: 240,
   priceMax: 1_000_000,
+  /** Niños en un mismo turno (grupo que sube junto). */
+  groupMax: 20,
   warnMinutesMax: 10,
   /** Días que se conserva el historial en el celular. */
   historyDays: 60,

@@ -19,6 +19,8 @@ const s = (
   name,
   note,
   kidId,
+  count: 1,
+  refunded: false,
   game,
   minutes,
   price,
@@ -64,6 +66,20 @@ describe('summarize', () => {
     expect(summarize(twins).kids).toBe(2)
   })
 
+  it('un grupo cuenta como varios niños y su precio total', () => {
+    const grupo = { ...s('g', NOW, 'Castillo', 4000, 'Marce', 10, '', 'g'), count: 4 }
+    const r = summarize([grupo, s('a', NOW, 'Castillo', 1000, 'Ana', 10, '', 'a')])
+    expect(r).toMatchObject({ total: 5000, kids: 5, sessions: 5, minutes: 50 })
+    expect(r.byGame).toEqual([{ game: 'Castillo', count: 5, amount: 5000 }])
+  })
+
+  it('las devoluciones no suman en la caja pero quedan registradas', () => {
+    const devuelto = { ...s('d', NOW, 'Tobogán', 2000, 'Leo', 10, '', 'd'), refunded: true }
+    const r = summarize([devuelto, s('a', NOW, 'Castillo', 1000, 'Ana', 10, '', 'a')])
+    expect(r).toMatchObject({ total: 1000, kids: 1, sessions: 1, refunds: 1, refunded: 2000 })
+    expect(r.byGame.map((g) => g.game)).toEqual(['Castillo'])
+  })
+
   it('agrupa por juego ordenado por monto', () => {
     expect(summarize(today).byGame).toEqual([
       { game: 'Castillo', count: 2, amount: 4500 },
@@ -72,7 +88,7 @@ describe('summarize', () => {
   })
 
   it('devuelve ceros sin turnos', () => {
-    expect(summarize([])).toEqual({ total: 0, sessions: 0, kids: 0, minutes: 0, byGame: [] })
+    expect(summarize([])).toEqual({ total: 0, sessions: 0, kids: 0, minutes: 0, byGame: [], refunds: 0, refunded: 0 })
   })
 })
 
@@ -113,7 +129,15 @@ describe('parseArchive', () => {
     })
     expect(Object.keys(archive)).toEqual(['2026-01-05', '2026-01-06'])
     expect(archive['2026-01-05'].byGame).toHaveLength(1)
-    expect(archive['2026-01-06']).toEqual({ total: 0, sessions: 0, kids: 0, minutes: 0, byGame: [] })
+    expect(archive['2026-01-06']).toEqual({
+      total: 0,
+      sessions: 0,
+      kids: 0,
+      minutes: 0,
+      byGame: [],
+      refunds: 0,
+      refunded: 0,
+    })
   })
 
   it('devuelve vacío si no es un objeto', () => {

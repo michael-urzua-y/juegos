@@ -12,6 +12,7 @@ export {
   extend,
   finish,
   finishAllAlarms,
+  refund,
   hasActiveSessions,
   importSessions,
   persistSessions,

@@ -26,7 +26,13 @@
         {#each alarms as s (s.id)}
           <li class="animate-pop rounded-3xl bg-white/15 p-4 backdrop-blur">
             <div class="flex items-baseline justify-between gap-3">
-              <p class="truncate text-4xl font-black">{s.name}</p>
+              <p class="flex min-w-0 items-center gap-2">
+                <span class="truncate text-4xl font-black">{s.name}</span>
+                {#if (s.count || 1) > 1}<span
+                    class="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-lg font-black text-red-600"
+                    >×{s.count}</span
+                  >{/if}
+              </p>
               <p class="shrink-0 text-lg font-bold tabular-nums opacity-90">+{formatDuration(clock.now - s.endsAt)}</p>
             </div>
             {#if s.note || s.game}

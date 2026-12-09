@@ -38,7 +38,10 @@ export const daysWithData = (): Set<string> =>
 /** Niños jugando ahora y lo que sumarán a la caja cuando terminen. */
 export function inPlay(): { count: number; amount: number } {
   const active = sessions.filter(isActive)
-  return { count: active.length, amount: active.reduce((sum, s) => sum + s.price, 0) }
+  return {
+    count: active.reduce((sum, s) => sum + (s.count || 1), 0),
+    amount: active.reduce((sum, s) => sum + s.price, 0),
+  }
 }
 
 /** Copia simple del archivo de totales, para sincronizar. */

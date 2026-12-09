@@ -19,6 +19,10 @@ export interface Session {
    * y "Repetir" conserva el del turno original. Vacío en turnos antiguos (se usa nombre y nota).
    */
   kidId: string
+  /** Niños del grupo que suben juntos con este turno (1 = un solo niño). El precio ya los incluye. */
+  count: number
+  /** Se devolvió el dinero al terminar: no suma en la caja (queda como devolución). */
+  refunded: boolean
   game: string
   /** Minutos contratados en total (incluye extensiones). */
   minutes: number
@@ -49,6 +53,8 @@ export interface NewSessionInput {
   note?: string
   /** Niño de un turno anterior ("Repetir"); sin él, el turno es de un niño nuevo. */
   kidId?: string
+  /** Niños del grupo (por defecto 1). */
+  count?: number
   game: string
   plan: Plan
 }
@@ -63,9 +69,11 @@ export function createSession(input: NewSessionInput, now: number, warnMs: numbe
     name,
     note: cleanText(input.note, LIMITS.noteMaxLength),
     kidId: cleanId(input.kidId) || id,
+    count: clampInt(input.count, 1, LIMITS.groupMax, 1),
+    refunded: false,
     game: cleanText(input.game, LIMITS.gameMaxLength),
     minutes,
-    price: clampInt(input.plan.price, 0, LIMITS.priceMax, 0),
+    price: clampInt(input.plan.price, 0, LIMITS.priceMax, 0) * clampInt(input.count, 1, LIMITS.groupMax, 1),
     startedAt: now,
     endsAt: now + durationMs,
     pausedRemainingMs: 0,
@@ -79,13 +87,16 @@ export const isActive = (s: Session) => s.status !== 'done'
 
 const cleanId = (v: unknown) => (typeof v === 'string' && v.length <= 64 ? v : '')
 
-type Kid = Pick<Session, 'name' | 'note'>
+type Kid = Pick<Session, 'name' | 'note'> & { count?: number }
 
-/** "Mateo (polera roja)": nombre con su nota, para textos en pantalla. */
-export const displayName = ({ name, note }: Kid) => (note ? `${name} (${note})` : name)
+const group = (count?: number) => ((count ?? 1) > 1 ? ` ×${count}` : '')
 
-/** "Mateo, polera roja": para decirlo en voz alta. */
-export const spokenName = ({ name, note }: Kid) => (note ? `${name}, ${note}` : name)
+/** "Mateo ×4 (polera roja)": nombre, grupo y nota, para textos en pantalla. */
+export const displayName = ({ name, note, count }: Kid) => `${name}${group(count)}${note ? ` (${note})` : ''}`
+
+/** "Mateo, polera roja, grupo de 4": para decirlo en voz alta. */
+export const spokenName = ({ name, note, count }: Kid) =>
+  `${name}${note ? `, ${note}` : ''}${(count ?? 1) > 1 ? `, grupo de ${count}` : ''}`
 
 export function remainingMs(s: Session, now: number): number {
   switch (s.status) {
@@ -136,7 +147,7 @@ export function extendSession(s: Session, now: number, extra: Plan, warnMs: numb
     s.pausedRemainingMs += addMs
   }
   s.minutes += extra.minutes
-  s.price += extra.price
+  s.price += extra.price * (s.count || 1) // la extensión se cobra por cada niño del grupo
   s.warned = remainingMs(s, now) <= warnMs
 }
 
@@ -157,6 +168,13 @@ export function finishSession(s: Session, now: number): void {
   if (s.status === 'done') return
   s.finishedAt ??= now
   s.status = 'done'
+}
+
+/** Termina devolviendo el dinero: el turno queda registrado como devolución y no suma en la caja. */
+export function refundSession(s: Session, now: number): void {
+  if (s.status === 'done') return
+  finishSession(s, now)
+  s.refunded = true
 }
 
 /** Avanza el reloj de un turno. Devuelve qué evento ocurrió, si hubo alguno. */
@@ -195,9 +213,12 @@ export function parseSession(raw: unknown): Session | null {
     name,
     note: cleanText(raw.note, LIMITS.noteMaxLength),
     kidId: cleanId(raw.kidId),
+    count: clampInt(raw.count, 1, LIMITS.groupMax, 1),
+    refunded: raw.refunded === true,
     game: cleanText(raw.game, LIMITS.gameMaxLength),
     minutes,
-    price: clampInt(raw.price, 0, LIMITS.priceMax * 10, 0),
+    // Los montos acumulan extensiones y grupos, por eso el tope es mayor que el de un plan.
+    price: clampInt(raw.price, 0, LIMITS.priceMax * 10 * LIMITS.groupMax, 0),
     startedAt,
     endsAt,
     pausedRemainingMs: clampInt(raw.pausedRemainingMs, 0, minutesToMs(minutes), 0),

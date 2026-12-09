@@ -32,15 +32,19 @@
   function submit(e: SubmitEvent) {
     e.preventDefault()
     const kidId = repeatedKidId()
-    if (!plan || !startSession({ name: draft.name, note: draft.note, game: draft.game, plan, kidId })) {
+    const count = draft.count
+    if (!plan || !startSession({ name: draft.name, note: draft.note, game: draft.game, plan, kidId, count })) {
       input?.focus()
       return
     }
     // En Android lo pide la app al entrar (y lo espera antes de agendar la alarma)
     if (!isNative) void requestNotificationPermission()
-    toast(`${displayName({ name: draft.name.trim(), note: draft.note.trim() })} empezó · ${plan.minutes} min`)
+    toast(
+      `${displayName({ name: draft.name.trim(), note: draft.note.trim(), count })} ${count > 1 ? 'empezaron' : 'empezó'} · ${plan.minutes} min`,
+    )
     draft.name = ''
     draft.note = ''
+    draft.count = 1
     clearRepeated()
     input?.blur()
   }
@@ -103,12 +107,45 @@
     {/each}
   </div>
 
+  <!-- Grupo: varios niños que suben juntos con un solo turno (el precio se multiplica) -->
+  <div class="flex items-center justify-between gap-3 rounded-2xl bg-zinc-100 px-3 py-2 dark:bg-zinc-800">
+    <span class="text-sm font-bold">
+      Niños
+      <span class="block text-xs font-semibold text-zinc-500">
+        {draft.count > 1 ? `Grupo de ${draft.count}, incluido el nombrado` : 'Uno solo'}
+      </span>
+    </span>
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        class="chip size-11 text-xl"
+        aria-label="Un niño menos"
+        disabled={draft.count <= 1}
+        onclick={() => (draft.count = Math.max(1, draft.count - 1))}
+      >
+        −
+      </button>
+      <span class="w-8 text-center text-2xl font-black tabular-nums" aria-live="polite">{draft.count}</span>
+      <button
+        type="button"
+        class="chip size-11 text-xl"
+        aria-label="Un niño más"
+        disabled={draft.count >= LIMITS.groupMax}
+        onclick={() => (draft.count = Math.min(LIMITS.groupMax, draft.count + 1))}
+      >
+        +
+      </button>
+    </div>
+  </div>
+
   <button
     type="submit"
     class="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-orange-500 text-xl font-black text-white shadow-lg shadow-orange-500/30 transition active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
     disabled={!canStart}
   >
     <Icon name="play" class="size-6 fill-current" />
-    Iniciar{#if plan}&nbsp;· {plan.minutes} min{/if}
+    Iniciar{#if plan}&nbsp;· {plan.minutes} min{#if plan.price > 0}&nbsp;· {formatMoney(
+          plan.price * draft.count,
+        )}{/if}{/if}
   </button>
 </form>

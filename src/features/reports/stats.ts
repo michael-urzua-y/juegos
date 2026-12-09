@@ -22,30 +22,51 @@ export interface DayStats {
   kids: number
   minutes: number
   byGame: GameStats[]
+  /** Turnos devueltos (no suman en el total). */
+  refunds: number
+  /** Dinero devuelto. */
+  refunded: number
 }
 
-export const emptyDay = (): DayStats => ({ total: 0, sessions: 0, kids: 0, minutes: 0, byGame: [] })
+export const emptyDay = (): DayStats => ({
+  total: 0,
+  sessions: 0,
+  kids: 0,
+  minutes: 0,
+  byGame: [],
+  refunds: 0,
+  refunded: 0,
+})
 
 const byAmount = (a: GameStats, b: GameStats) => b.amount - a.amount || b.count - a.count
 
 export function summarize(list: readonly Session[]): DayStats {
   const games = new Map<string, GameStats>()
-  const kids = new Set<string>()
+  /** Niño (o grupo) → cuántos niños son; "Repetir" vuelve a ser el mismo. */
+  const kids = new Map<string, number>()
   const stats = emptyDay()
   for (const s of list) {
+    const count = s.count || 1
+    // Devuelto: queda registrado aparte y no suma en la caja
+    if (s.refunded) {
+      stats.refunds += count
+      stats.refunded += s.price
+      continue
+    }
     stats.total += s.price
-    stats.minutes += s.minutes
-    stats.sessions++
+    stats.minutes += s.minutes * count
+    stats.sessions += count
     // Cada turno nuevo es un niño (aunque se llame igual); "Repetir" conserva el mismo.
     // Turnos antiguos sin kidId: mismo nombre y nota = mismo niño.
-    kids.add(s.kidId ? `id:${s.kidId}` : foldText(`${s.name}|${s.note}`))
+    const key = s.kidId ? `id:${s.kidId}` : foldText(`${s.name}|${s.note}`)
+    kids.set(key, Math.max(kids.get(key) ?? 0, count))
     const game = s.game || NO_GAME
     const g = games.get(game) ?? { game, count: 0, amount: 0 }
-    g.count++
+    g.count += count
     g.amount += s.price
     games.set(game, g)
   }
-  stats.kids = kids.size
+  stats.kids = [...kids.values()].reduce((a, b) => a + b, 0)
   stats.byGame = [...games.values()].sort(byAmount)
   return stats
 }
@@ -63,6 +84,8 @@ export function mergeStats(a: DayStats, b: DayStats): DayStats {
     kids: a.kids + b.kids,
     minutes: a.minutes + b.minutes,
     byGame: [...games.values()].sort(byAmount),
+    refunds: a.refunds + b.refunds,
+    refunded: a.refunded + b.refunded,
   }
 }
 
@@ -95,6 +118,8 @@ export function parseDayStats(raw: unknown): DayStats | null {
     sessions: clampInt(raw.sessions, 0, MAX, 0),
     kids: clampInt(raw.kids, 0, MAX, 0),
     minutes: clampInt(raw.minutes, 0, MAX, 0),
+    refunds: clampInt(raw.refunds, 0, MAX, 0),
+    refunded: clampInt(raw.refunded, 0, MAX, 0),
     byGame: Array.isArray(raw.byGame)
       ? raw.byGame
           .map(parseGameStats)

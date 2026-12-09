@@ -10,6 +10,7 @@ import {
   createSession,
   extendSession,
   finishSession,
+  refundSession,
   isActive,
   isEndingSoon,
   isExpired,
@@ -61,6 +62,7 @@ export const extend = withSession((s, now) =>
 export const pause = withSession(pauseSession)
 export const resume = withSession(resumeSession)
 export const finish = withSession(finishSession)
+export const refund = withSession(refundSession)
 
 export function finishAllAlarms(): void {
   const now = Date.now()
