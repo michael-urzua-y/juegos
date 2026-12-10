@@ -12,6 +12,7 @@ const kid = (id: string, name: string, endsIn: number, game = ''): Session => ({
   kidId: id,
   count: 1,
   refunded: false,
+  extensions: 0,
   game,
   minutes: 1,
   price: 0,

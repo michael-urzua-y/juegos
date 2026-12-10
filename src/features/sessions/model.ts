@@ -23,6 +23,8 @@ export interface Session {
   count: number
   /** Se devolvió el dinero al terminar: no suma en la caja (queda como devolución). */
   refunded: boolean
+  /** Veces que se agregó tiempo (queda a la vista en la caja). */
+  extensions: number
   game: string
   /** Minutos contratados en total (incluye extensiones). */
   minutes: number
@@ -71,6 +73,7 @@ export function createSession(input: NewSessionInput, now: number, warnMs: numbe
     kidId: cleanId(input.kidId) || id,
     count: clampInt(input.count, 1, LIMITS.groupMax, 1),
     refunded: false,
+    extensions: 0,
     game: cleanText(input.game, LIMITS.gameMaxLength),
     minutes,
     price: clampInt(input.plan.price, 0, LIMITS.priceMax, 0) * clampInt(input.count, 1, LIMITS.groupMax, 1),
@@ -147,7 +150,8 @@ export function extendSession(s: Session, now: number, extra: Plan, warnMs: numb
     s.pausedRemainingMs += addMs
   }
   s.minutes += extra.minutes
-  s.price += extra.price * (s.count || 1) // la extensión se cobra por cada niño del grupo
+  s.price += extra.price * (s.count || 1) // el tiempo agregado se cobra por cada niño del grupo
+  s.extensions = (s.extensions || 0) + 1
   s.warned = remainingMs(s, now) <= warnMs
 }
 
@@ -215,6 +219,7 @@ export function parseSession(raw: unknown): Session | null {
     kidId: cleanId(raw.kidId),
     count: clampInt(raw.count, 1, LIMITS.groupMax, 1),
     refunded: raw.refunded === true,
+    extensions: clampInt(raw.extensions, 0, 1000, 0),
     game: cleanText(raw.game, LIMITS.gameMaxLength),
     minutes,
     // Los montos acumulan extensiones y grupos, por eso el tope es mayor que el de un plan.

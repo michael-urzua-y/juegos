@@ -1,3 +1,4 @@
+export { default as AddTimeDialog } from './components/AddTimeDialog.svelte'
 export { default as ActiveView } from './ActiveView.svelte'
 export { default as NewView } from './NewView.svelte'
 export { default as NoteTag } from './components/NoteTag.svelte'
@@ -9,7 +10,7 @@ export {
   advanceAll,
   alarmSessions,
   exportSessions,
-  extend,
+  addTime,
   finish,
   finishAllAlarms,
   refund,

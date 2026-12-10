@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { settings } from '@/features/settings'
-  import { alarmSessions, extend, finish, finishAllAlarms, NoteTag } from '@/features/sessions'
+  import { AddTimeDialog, alarmSessions, finish, finishAllAlarms, NoteTag, type Session } from '@/features/sessions'
   import { clock } from '@/shared/lib/clock.svelte'
   import { formatDuration } from '@/shared/lib/format'
   import Icon from '@/shared/ui/Icon.svelte'
 
   const alarms = $derived(alarmSessions())
+  // Niño al que se le está agregando tiempo desde la pantalla de alarma
+  let addingTo = $state<Session | null>(null)
   const bigButton = 'flex h-16 items-center justify-center gap-2 rounded-2xl text-xl active:scale-95'
 </script>
 
@@ -43,8 +44,8 @@
             {/if}
 
             <div class="mt-4 grid grid-cols-2 gap-3">
-              <button type="button" class={[bigButton, 'bg-white/20 font-bold']} onclick={() => extend(s.id)}>
-                <Icon name="plus" class="size-6" />{settings.extendMinutes} min
+              <button type="button" class={[bigButton, 'bg-white/20 font-bold']} onclick={() => (addingTo = s)}>
+                <Icon name="plus" class="size-6" />Tiempo
               </button>
               <button
                 type="button"
@@ -69,4 +70,8 @@
       {/if}
     </div>
   </div>
+{/if}
+
+{#if addingTo}
+  <AddTimeDialog s={addingTo} open={true} onClose={() => (addingTo = null)} />
 {/if}

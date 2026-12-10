@@ -107,7 +107,10 @@
                   >{/if}
               </p>
               <p class="truncate text-sm text-zinc-500">
-                {s.game ? `${s.game} · ` : ''}{s.minutes} min{#if s.price}&nbsp;·
+                {s.game ? `${s.game} · ` : ''}{s.minutes} min{#if s.extensions}&nbsp;(tiempo agregado {s.extensions ===
+                  1
+                    ? '1 vez'
+                    : `${s.extensions} veces`}){/if}{#if s.price}&nbsp;·
                   <span class={[s.refunded && 'line-through']}>{formatMoney(s.price)}</span>{/if}
               </p>
             </div>

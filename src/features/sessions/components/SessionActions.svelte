@@ -1,15 +1,16 @@
 <script lang="ts">
-  import { settings } from '@/features/settings'
   import { formatMoney } from '@/shared/lib/format'
   import Icon from '@/shared/ui/Icon.svelte'
   import type { Session } from '../model'
-  import { extend, finish, pause, refund, resume } from '../store.svelte'
+  import { finish, pause, refund, resume } from '../store.svelte'
+  import AddTimeDialog from './AddTimeDialog.svelte'
 
   let { s }: { s: Session } = $props()
 
   // "Terminar" pregunta si se cobra o se devuelve el dinero (p. ej. al niño no le gustó).
   // La devolución no suma en la caja, pero queda registrada como devolución.
   let choosing = $state(false)
+  let addingTime = $state(false)
 
   const button = 'chip h-12 gap-1 text-base'
 </script>
@@ -35,13 +36,8 @@
   </div>
 {:else}
   <div class="grid grid-cols-3 gap-2">
-    <button
-      type="button"
-      class={button}
-      onclick={() => extend(s.id)}
-      aria-label="Agregar {settings.extendMinutes} minutos a {s.name}"
-    >
-      <Icon name="plus" />{settings.extendMinutes} min
+    <button type="button" class={button} onclick={() => (addingTime = true)} aria-label="Agregar tiempo a {s.name}">
+      <Icon name="plus" />Tiempo
     </button>
 
     {#if s.status === 'paused'}
@@ -65,3 +61,5 @@
     {/if}
   </div>
 {/if}
+
+<AddTimeDialog {s} open={addingTime} onClose={() => (addingTime = false)} />

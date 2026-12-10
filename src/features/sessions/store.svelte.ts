@@ -1,6 +1,6 @@
 // Estado reactivo de los turnos. La lógica vive en model.ts; aquí solo se aplica y se guarda.
 
-import { settings, warnThresholdMs } from '@/features/settings'
+import { type Plan, warnThresholdMs } from '@/features/settings'
 import { newId } from '@/shared/lib/id'
 import { readJSON, writeJSON } from '@/shared/lib/storage'
 import { MINUTE } from '@/shared/lib/time'
@@ -56,9 +56,11 @@ export function startSession(input: NewSessionInput): boolean {
   return session !== null
 }
 
-export const extend = withSession((s, now) =>
-  extendSession(s, now, { minutes: settings.extendMinutes, price: settings.extendPrice }, warnThresholdMs()),
-)
+/** Agrega uno de los tiempos configurados (minutos y precio; en un grupo, por cada niño). */
+export function addTime(id: string, plan: Plan): void {
+  const s = byId(id)
+  if (s) extendSession(s, Date.now(), plan, warnThresholdMs())
+}
 export const pause = withSession(pauseSession)
 export const resume = withSession(resumeSession)
 export const finish = withSession(finishSession)

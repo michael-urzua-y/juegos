@@ -64,6 +64,7 @@ describe('createSession', () => {
     expect(g).toMatchObject({ count: 4, price: 4000 })
     extendSession(g, T0, { minutes: 1, price: 1000 }, WARN)
     expect(g.price).toBe(8000)
+    expect(g.extensions).toBe(1)
     expect(displayName(g)).toBe('Marce ×4')
     expect(spokenName(g)).toBe('Marce, grupo de 4')
     expect(createSession({ name: 'Leo', game: '', plan, count: 99 }, T0, WARN, 'x')?.count).toBe(20)

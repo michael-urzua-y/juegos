@@ -30,23 +30,8 @@
     </button>
   {/if}
 
-  <SectionTitle class="mt-5 mb-2">Botón de extensión</SectionTitle>
-  <div class="flex items-center gap-2">
-    <NumberField
-      bind:value={settings.extendMinutes}
-      min={LIMITS.minutesMin}
-      max={LIMITS.minutesMax}
-      label="Minutos de extensión"
-      suffix="min"
-    />
-    <NumberField
-      bind:value={settings.extendPrice}
-      min={0}
-      max={LIMITS.priceMax}
-      step={100}
-      label="Precio de extensión"
-      prefix="$"
-    />
-    <div class="size-12 shrink-0"></div>
-  </div>
+  <p class="mt-4 text-sm text-zinc-500">
+    Estos mismos tiempos aparecen en "Agregar tiempo" para un niño que ya está jugando: se suma el tiempo elegido con su
+    precio (en un grupo, por cada niño).
+  </p>
 </div>

@@ -21,6 +21,7 @@ const s = (
   kidId,
   count: 1,
   refunded: false,
+  extensions: 0,
   game,
   minutes,
   price,
